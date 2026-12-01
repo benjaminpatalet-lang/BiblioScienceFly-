@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BiblioScience Fly</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --fond: #050a18; --fond2: #0a1330; --carte: #0e1a3a;
+    --bleu: #4c8dff; --bleu-clair: #8ab4ff; --bleu-profond: #1b3a8a;
+    --texte: #e8eefc; --texte-doux: #9aa9cf; --vert: #34d399; --erreur: #ff6b81;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: var(--texte); min-height: 100vh;
+    background: radial-gradient(circle at 20% 10%, var(--fond2) 0%, var(--fond) 60%); overflow-x: hidden; }
+
+  .lueur { position: fixed; border-radius: 50%; filter: blur(100px); opacity: .3; z-index: 0; pointer-events: none; }
+  .l1 { width: 400px; height: 400px; background: var(--bleu); top: -120px; left: -90px; animation: flotte1 16s ease-in-out infinite; }
+  .l2 { width: 340px; height: 340px; background: var(--bleu-profond); bottom: -90px; right: -70px; animation: flotte2 19s ease-in-out infinite; }
+  .l3 { width: 260px; height: 260px; background: #2b59c3; top: 45%; left: 55%; animation: flotte1 22s ease-in-out infinite reverse; }
+  @keyframes flotte1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(120px, 90px); } }
+  @keyframes flotte2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-110px, -80px); } }
+
+  .barre { position: relative; z-index: 2; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px; padding: 18px 20px; }
+  .barre span { color: var(--texte-doux); font-size: .85rem; }
+  .btn { padding: 10px 22px; border: none; border-radius: 22px; font-weight: 700; cursor: pointer; color: white;
+    background: linear-gradient(135deg, var(--bleu), var(--bleu-profond)); transition: filter .2s, transform .2s; }
+  .btn:hover { filter: brightness(1.2); transform: scale(1.04); }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .btn.secondaire { background: transparent; border: 1px solid rgba(76,141,255,.5); }
+
+  main { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 20px 20px 60px; }
+  .entete { text-align: center; margin-bottom: 40px; }
+  .logo { font-size: 2.7rem; font-weight: 800; margin-bottom: 26px;
+    background: linear-gradient(90deg, var(--bleu), var(--bleu-clair), var(--bleu)); background-size: 200% auto;
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: brille 6s linear infinite, descend 1s ease; }
+  .logo span { font-weight: 300; letter-spacing: 3px; }
+  @keyframes brille { to { background-position: 200% center; } }
+  @keyframes descend { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: translateY(0); } }
+
+  .recherche { display: flex; max-width: 580px; margin: 0 auto; border-radius: 40px; overflow: hidden;
+    background: var(--carte); border: 1px solid rgba(76,141,255,.3); box-shadow: 0 0 25px rgba(76,141,255,.15);
+    animation: monte 1.2s ease; transition: box-shadow .3s, border-color .3s; }
+  .recherche:focus-within { border-color: var(--bleu); box-shadow: 0 0 40px rgba(76,141,255,.4); }
+  .recherche input { flex: 1; min-width: 0; padding: 17px 24px; border: none; background: transparent; color: var(--texte); font-size: 1rem; outline: none; }
+  .recherche input::placeholder { color: var(--texte-doux); }
+  .recherche button { padding: 0 24px; border: none; background: linear-gradient(135deg, var(--bleu), var(--bleu-profond)); color: white; font-weight: 700; cursor: pointer; }
+  @keyframes monte { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+
+  .statut { max-width: 580px; margin: 18px auto 0; text-align: center; font-size: .95rem; color: var(--texte-doux); min-height: 24px; }
+  .statut b { color: var(--bleu-clair); }
+  .statut .ok { color: var(--vert); }
+
+  .documents { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px; }
+  .carte { background: var(--carte); border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.05);
+    opacity: 0; animation: entree .7s ease forwards; transition: transform .35s, box-shadow .35s, border-color .35s; }
+  @keyframes entree { from { opacity: 0; transform: translateY(40px) scale(.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .carte:hover { transform: translateY(-10px); border-color: var(--bleu); box-shadow: 0 16px 34px rgba(76,141,255,.28); }
+  .couverture { height: 130px; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: linear-gradient(135deg, var(--bleu-profond), var(--fond2)); }
+  .corps { padding: 16px; }
+  .badge { display: inline-block; font-size: .75rem; padding: 3px 11px; border-radius: 12px; background: rgba(76,141,255,.15); color: var(--bleu-clair); font-weight: 700; margin-bottom: 10px; }
+  .corps h3 { font-size: 1.05rem; margin-bottom: 14px; word-break: break-word; }
+  .telecharger { width: 100%; padding: 10px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--bleu), var(--bleu-profond)); color: white; font-weight: 700; cursor: pointer; transition: filter .2s, transform .2s; }
+  .telecharger:hover { filter: brightness(1.2); transform: scale(1.03); }
+  .vide { text-align: center; color: var(--texte-doux); grid-column: 1 / -1; }
+
+  .fond-modal { position: fixed; inset: 0; background: rgba(2,5,15,.75); backdrop-filter: blur(6px); z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .fond-modal.actif { display: flex; }
+  .modal { background: var(--carte); border: 1px solid rgba(76,141,255,.3); border-radius: 22px; padding: 30px; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; animation: monte .4s ease; box-shadow: 0 0 60px rgba(76,141,255,.25); }
+  .modal h2 { margin-bottom: 18px; }
+  .modal input[type=text], .modal input[type=email], .modal input[type=password], .modal select { width: 100%; padding: 13px 16px; margin-bottom: 12px; border-radius: 12px; border: 1px solid rgba(76,141,255,.3); background: var(--fond); color: var(--texte); font-size: .95rem; outline: none; }
+  .modal input[type=file] { width: 100%; margin-bottom: 12px; color: var(--texte-doux); }
+  .modal .btn { width: 100%; margin-top: 4px; }
+  .modal .lien { display: block; text-align: center; margin-top: 14px; color: var(--bleu-clair); cursor: pointer; font-size: .9rem; }
+  .message { margin-top: 12px; text-align: center; font-size: .9rem; min-height: 20px; }
+  .message.erreur { color: var(--erreur); } .message.ok { color: var(--vert); }
+  .bloc-fichier { border: 1px dashed rgba(76,141,255,.4); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .bloc-fichier h4 { margin-bottom: 10px; color: var(--bleu-clair); font-size: .95rem; }
+</style>
+</head>
+<body>
+
+<div class="lueur l1"></div><div class="lueur l2"></div><div class="lueur l3"></div>
+
+<div class="barre" id="barre"></div>
+
+<main>
+  <div class="entete">
+    <div class="logo">BiblioScience <span>Fly</span></div>
+    <div class="recherche">
+      <input type="text" id="champ" placeholder="Cherche un cours, un exercice, un manuel..." oninput="filtrer()">
+      <button onclick="filtrer()">Chercher</button>
+    </div>
+    <div class="statut" id="statut"></div>
+  </div>
+  <div class="documents" id="liste"></div>
+</main>
+
+<!-- Connexion / inscription -->
+<div class="fond-modal" id="modalCompte">
+  <div class="modal">
+    <h2 id="titreCompte">Connexion</h2>
+    <input type="email" id="email" placeholder="Adresse e-mail">
+    <input type="password" id="mdp" placeholder="Mot de passe (6 caractères minimum)">
+    <button class="btn" id="btnCompte" onclick="validerCompte()">Se connecter</button>
+    <span class="lien" id="basculer" onclick="basculerMode()">Pas de compte ? Inscris-toi</span>
+    <span class="lien" onclick="fermer('modalCompte')">Fermer</span>
+    <div class="message" id="msgCompte"></div>
+  </div>
+</div>
+
+<!-- Téléversement des 2 documents -->
+<div class="fond-modal" id="modalDepot">
+  <div class="modal">
+    <h2>Téléverse 2 documents</h2>
+    <p style="color:var(--texte-doux);font-size:.9rem;margin-bottom:14px">Deux documents différents de ceux déjà présents débloquent tous les téléchargements.</p>
+    <div class="bloc-fichier"><h4>Document 1</h4>
+      <input type="text" id="titre1" placeholder="Titre du document 1 (facultatif)">
+      <input type="file" id="fichier1" accept=".pdf,.doc,.docx,.ppt,.pptx"></div>
+    <div class="bloc-fichier"><h4>Document 2</h4>
+      <input type="text" id="titre2" placeholder="Titre du document 2 (facultatif)">
+      <input type="file" id="fichier2" accept=".pdf,.doc,.docx,.ppt,.pptx"></div>
+    <button class="btn" id="btnDepot" onclick="televerser()">Envoyer mes 2 documents</button>
+    <span class="lien" onclick="fermer('modalDepot')">Fermer</span>
+    <div class="message" id="msgDepot"></div>
+  </div>
+</div>
+
+<script>
+  // ===== CONFIGURATION SUPABASE : remplace ces 2 valeurs par les tiennes =====
+  const SUPABASE_URL = "https://nzkgowbtjwthajfvfvji.supabase.co";
+  const SUPABASE_CLE = "sb_publishable_c0uHxdDMe0YrsYrADHf8Ug_K5Tmvtxj";
+  // ===========================================================================
+
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_CLE);
+  const NB_REQUIS = 2;
+  let utilisateur = null;
+  let profil = { nb_depots: 0 };
+  let documents = [];
+  let modeInscription = false;
+
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const ouvrir = id => $(id).classList.add('actif');
+  const fermer = id => $(id).classList.remove('actif');
+  function message(id, texte, ok) { $(id).textContent = texte; $(id).className = 'message ' + (ok ? 'ok' : 'erreur'); }
+
+  // ---------- Barre du haut et statut ----------
+  function majBarre() {
+    if (utilisateur) {
+      $('barre').innerHTML = `<span>${esc(utilisateur.email)}</span>
+        <button class="btn" onclick="ouvrir('modalDepot')">Téléverser</button>
+        <button class="btn secondaire" onclick="deconnexion()">Déconnexion</button>`;
+    } else {
+      $('barre').innerHTML = `<button class="btn secondaire" onclick="ouvrirCompte(false)">Connexion</button>
+        <button class="btn" onclick="ouvrirCompte(true)">Inscription</button>`;
+    }
+    majStatut();
+  }
+
+  function majStatut() {
+    if (!utilisateur) {
+      $('statut').innerHTML = "Connecte-toi et partage <b>2 documents</b> pour pouvoir tout télécharger.";
+    } else if (profil.nb_depots >= NB_REQUIS) {
+      $('statut').innerHTML = '<span class="ok">✓ Téléchargements débloqués, merci pour ta contribution !</span>';
+    } else {
+      const reste = NB_REQUIS - profil.nb_depots;
+      $('statut').innerHTML = `Il te reste <b>${reste}</b> document${reste > 1 ? 's' : ''} à téléverser pour débloquer les téléchargements.`;
+    }
+  }
+
+  // ---------- Compte : inscription et connexion ----------
+  function ouvrirCompte(inscription) { modeInscription = inscription; majModeCompte(); $('msgCompte').textContent = ''; ouvrir('modalCompte'); }
+  function basculerMode() { modeInscription = !modeInscription; majModeCompte(); }
+  function majModeCompte() {
+    $('titreCompte').textContent = modeInscription ? 'Inscription' : 'Connexion';
+    $('btnCompte').textContent = modeInscription ? 'Créer mon compte' : 'Se connecter';
+    $('basculer').textContent = modeInscription ? 'Déjà un compte ? Connecte-toi' : 'Pas de compte ? Inscris-toi';
+  }
+
+  async function validerCompte() {
+    const email = $('email').value.trim(), mdp = $('mdp').value;
+    if (!email || mdp.length < 6) return message('msgCompte', 'E-mail et mot de passe (6 caractères minimum) requis.');
+    if (modeInscription) {
+      const { data, error } = await db.auth.signUp({ email, password: mdp });
+      if (error) return message('msgCompte', error.message);
+      if (data.session) fermer('modalCompte');
+      else message('msgCompte', 'Compte créé ! Confirme ton e-mail puis connecte-toi.', true);
+    } else {
+      const { error } = await db.auth.signInWithPassword({ email, password: mdp });
+      if (error) return message('msgCompte', 'E-mail ou mot de passe incorrect.');
+      fermer('modalCompte');
+    }
+  }
+  async function deconnexion() { await db.auth.signOut(); }
+
+  // ---------- Données ----------
+  async function chargerProfil() {
+    if (!utilisateur) { profil = { nb_depots: 0 }; return; }
+    const { data } = await db.from('profils').select('nb_depots').eq('id', utilisateur.id).maybeSingle();
+    profil = data || { nb_depots: 0 };
+  }
+
+  async function chargerDocuments() {
+    // Les plus récents en premier
+    const { data } = await db.from('documents').select('titre, niveau, type, chemin').order('cree_le', { ascending: false });
+    documents = data || [];
+    filtrer();
+  }
+
+  function afficher(docs) {
+    $('liste').innerHTML = docs.length ? docs.map((d, i) => `
+      <div class="carte" style="animation-delay:${i * 0.08}s">
+        <div class="couverture">📄</div>
+        <div class="corps">
+          <h3>${esc(d.titre)}</h3>
+          <button class="telecharger" onclick="telecharger('${encodeURIComponent(d.chemin)}')">Télécharger</button>
+        </div>
+      </div>`).join('') : '<p class="vide">Aucun document pour le moment.</p>';
+  }
+
+  function filtrer() {
+    const mot = $('champ').value.toLowerCase();
+    afficher(documents.filter(d => d.titre.toLowerCase().includes(mot)));
+  }
+
+  // ---------- Règle du donnant-donnant : téléchargement ----------
+  async function telecharger(chemin) {
+    if (!utilisateur) return ouvrirCompte(false);
+    if (profil.nb_depots < NB_REQUIS) { majStatut(); return ouvrir('modalDepot'); }
+    const { data, error } = await db.storage.from('documents').createSignedUrl(decodeURIComponent(chemin), 60);
+    if (error) return alert('Impossible de télécharger ce fichier.');
+    window.open(data.signedUrl, '_blank');
+  }
+
+  // ---------- Règle du donnant-donnant : téléversement de 2 documents ----------
+  async function empreinte(fichier) {
+    const hash = await crypto.subtle.digest('SHA-256', await fichier.arrayBuffer());
+    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function televerser() {
+    const f1 = $('fichier1').files[0], f2 = $('fichier2').files[0];
+    const nomPropre = f => f.name.replace(/\.[^.]+$/, '');
+    const t1 = $('titre1').value.trim() || nomPropre(f1), t2 = $('titre2').value.trim() || nomPropre(f2);
+    if (!f1 || !f2) return message('msgDepot', 'Ajoute un fichier pour chacun des 2 documents.');
+    $('btnDepot').disabled = true;
+    message('msgDepot', 'Vérification en cours...', true);
+
+    try {
+      const h1 = await empreinte(f1), h2 = await empreinte(f2);
+      if (h1 === h2) throw new Error('Les 2 documents doivent être différents.');
+
+      // Anti-doublons : aucun des 2 ne doit déjà exister sur le site
+      const { data: existants } = await db.from('documents').select('empreinte').in('empreinte', [h1, h2]);
+      if (existants && existants.length) throw new Error('Un de ces documents existe déjà sur le site. Choisis-en d’autres.');
+
+      const niveau = '', type = '';
+      for (const [f, t, h] of [[f1, t1, h1], [f2, t2, h2]]) {
+        message('msgDepot', 'Envoi de « ' + t + ' »...', true);
+        const nomSur = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const chemin = `${utilisateur.id}/${Date.now()}-${nomSur}`;
+        const { error: e1 } = await db.storage.from('documents').upload(chemin, f);
+        if (e1) throw new Error('Erreur d’envoi : ' + e1.message);
+        // Le compteur de dépôts est mis à jour automatiquement par la base de données
+        const { error: e2 } = await db.from('documents').insert({ titre: t, niveau, type, chemin, empreinte: h, auteur: utilisateur.id });
+        if (e2) throw new Error('Erreur : ' + e2.message);
+      }
+      await chargerProfil(); await chargerDocuments(); majStatut();
+      message('msgDepot', 'Merci ! Tes téléchargements sont débloqués.', true);
+      ['titre1', 'titre2', 'fichier1', 'fichier2'].forEach(id => $(id).value = '');
+      setTimeout(() => fermer('modalDepot'), 1500);
+    } catch (e) {
+      message('msgDepot', e.message);
+    }
+    $('btnDepot').disabled = false;
+  }
+
+  // ---------- Démarrage ----------
+  db.auth.onAuthStateChange(async (_evenement, session) => {
+    utilisateur = session ? session.user : null;
+    await chargerProfil(); majBarre();
+  });
+  chargerDocuments();
+  majBarre();
+</script>
+</body>
+  </html>
